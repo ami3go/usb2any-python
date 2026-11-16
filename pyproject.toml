@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "usb2any"
+version = "0.1.0"
+description = "Cross-platform (Windows/Linux/macOS) pure-Python driver for the TI USB2ANY adapter over HID"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["hidapi>=0.14"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

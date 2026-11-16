@@ -1,0 +1,8 @@
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+# Never commit TI binaries or SDK files
+*.dll
+*.lib
+*.exe
