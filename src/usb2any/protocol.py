@@ -21,7 +21,29 @@ MAX_PAYLOAD = 0x36  # the DLL rejects larger payloads
 CMD_LOOP = 0x00
 CMD_I2C_CONTROL = 0x01
 CMD_I2C_WRITE = 0x02
+CMD_GPIO_WRITE_CONTROL = 0x05
+CMD_GPIO_WRITE_STATES = 0x06
+CMD_GPIO_READ_STATES = 0x07
+CMD_SPI_CONTROL = 0x08
+CMD_SPI_WRITE_AND_READ = 0x09
+CMD_FIRMWARE_VERSION = 0x0A
+CMD_UART_CONTROL = 0x0F
+CMD_UART_WRITE = 0x12
+CMD_UART_SET_MODE = 0x13
+CMD_UART_READ = 0x14
+CMD_POWER_READ_STATUS = 0x18
 CMD_I2C_READ_WITH_ADDRESS = 0x64
+CMD_GET_CONTROLLER_TYPE = 0x6A
+CMD_POWER_ENABLE = 0x6B
+
+# Status codes returned in byte 6 of a reply (signed). From TI USB2ANY_API_Defs.h.
+ERROR_NAMES = {
+    -9: "COM_READ_TIMEOUT", -12: "DEVICE_NOT_FOUND", -21: "ADDRESS_OUT_OF_RANGE",
+    -22: "INVALID_FUNCTION_CODE", -23: "BAD_PACKET_SIZE", -25: "OPERATION_FAILED",
+    -26: "PARAM_OUT_OF_RANGE", -27: "PACKET_OUT_OF_SEQUENCE", -28: "INVALID_PACKET_HEADER",
+    -29: "UNIMPLEMENTED_FUNCTION", -44: "I2C_ADDR_NAK", -45: "I2C_DATA_NAK",
+    -49: "I2C_WRITE_TIMEOUT",
+}
 
 
 class ProtocolError(Exception):
@@ -60,3 +82,12 @@ def parse_report(report: bytes) -> tuple[int, int, bytes]:
     if len(pkt) != 8 + length:
         raise ProtocolError("length mismatch")
     return pkt[7], pkt[5], bytes(pkt[8:])
+
+
+def parse_reply(report: bytes) -> tuple[int, int, int, bytes]:
+    """Return ``(cmd, seq, status, payload)``. ``status`` is the signed byte at packet
+    offset 6: 0 = OK, negative = TI error code. (Firmware that merely echoes requests,
+    such as TI's generic HID demo, returns the request's own 0x00 there.)"""
+    cmd, seq, payload = parse_report(report)
+    status = report[2 + 6]
+    return cmd, seq, status - 256 if status > 127 else status, payload
