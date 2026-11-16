@@ -35,6 +35,12 @@ class HidTransport:
         self._dev.close()
 
 
+class USB2ANYError(Exception):
+    def __init__(self, cmd: int, status: int):
+        self.cmd, self.status = cmd, status
+        super().__init__(f"command {cmd:#04x} failed: {p.ERROR_NAMES.get(status, 'error')} ({status})")
+
+
 class USB2ANY:
     def __init__(self, transport: Optional[Transport] = None, serial: Optional[str] = None):
         self._t = transport or HidTransport(serial)
@@ -50,9 +56,11 @@ class USB2ANY:
         raw = self._t.read(timeout_ms)
         if raw is None:
             raise TimeoutError("no reply from USB2ANY")
-        rcmd, rseq, data = p.parse_report(raw)
+        rcmd, rseq, status, data = p.parse_reply(raw)
         if rcmd != cmd or rseq != seq:
             raise p.ProtocolError(f"unexpected reply cmd={rcmd:#x} seq={rseq}")
+        if status < 0:
+            raise USB2ANYError(cmd, status)
         return data
 
     def loopback(self, data: bytes) -> bytes:
@@ -68,6 +76,57 @@ class USB2ANY:
     def i2c_register_read_raw(self, address: int, register: int) -> bytes:
         return self.transfer(p.CMD_I2C_READ_WITH_ADDRESS,
                              bytes([address >> 8, address & 0xFF, register, 1]))
+
+    # --- device info / power (verified on firmware 2.8.2.0 and 3.1.1.14) ---
+    def firmware_version(self) -> str:
+        return ".".join(str(b) for b in self.transfer(p.CMD_FIRMWARE_VERSION))
+
+    def controller_type(self) -> int:
+        return self.transfer(p.CMD_GET_CONTROLLER_TYPE)[0]
+
+    def power_enable(self, v3v3: bool, v5v0=None, adj=None) -> None:
+        """Switch the +3.3 V external output (None = leave 5 V / adjustable unchanged)."""
+        tri = lambda v: 2 if v is None else int(bool(v))  # noqa: E731
+        self.transfer(p.CMD_POWER_ENABLE, bytes([int(bool(v3v3)), tri(v5v0), tri(adj)]))
+
+    def power_status(self) -> int:
+        return self.transfer(p.CMD_POWER_READ_STATUS, bytes([0, 0, 0x5A, 0x5A]))[0]
+
+    # --- SPI (verified: status OK; MISO data not yet seen from a real slave) ---
+    def spi_control(self, divider: int, *, capture_on_leading_edge: bool = True,
+                    clock_idle_high: bool = False, msb_first: bool = True,
+                    seven_bit: bool = False, cs: int = 1, cs_active_high: bool = False) -> None:
+        """bit rate = 24 MHz / divider. cs: 0 per byte, 1 per packet, 2 per word, 3 none.
+        Firmware 3.1.1.14 rejects dividers above ~2400 (slowest clock 10 kHz)."""
+        self.transfer(p.CMD_SPI_CONTROL, bytes([int(capture_on_leading_edge), int(clock_idle_high),
+                                                int(msb_first), int(seven_bit), cs,
+                                                int(cs_active_high), divider >> 8, divider & 0xFF]))
+
+    def spi_transfer(self, data: bytes) -> bytes:
+        """Write ``data`` (<= 54 bytes) and return the bytes clocked in on MISO."""
+        rep = self.transfer(p.CMD_SPI_WRITE_AND_READ, bytes([len(data)]) + bytes(data))
+        return rep[1:1 + len(data)]
+
+    # --- GPIO (verified by output-high/low readback) ---
+    def gpio_control(self, functions) -> None:
+        """functions: 13 entries, 0 no change, 1 output, 2 input, 3 pull-up, 4 pull-down."""
+        self.transfer(p.CMD_GPIO_WRITE_CONTROL, bytes(functions))
+
+    def gpio_write(self, states) -> None:
+        """states: 13 entries, 0 no change, 1 low, 2 high."""
+        self.transfer(p.CMD_GPIO_WRITE_STATES, bytes(states))
+
+    def gpio_read(self) -> bytes:
+        return self.transfer(p.CMD_GPIO_READ_STATES)
+
+    # --- UART (control/write accepted; receive path unverified) ---
+    def uart_control(self, baud_index: int, parity: int = 0) -> None:
+        """baud_index 0..11 (9600, 19200, 38400, 57600, 115200, 230400, 300, 320, 600, 1200,
+        2400, 4800); 99 disables. Both firmware 2.8.2.0 and 3.1.1.14 reject 12+."""
+        self.transfer(p.CMD_UART_CONTROL, bytes([baud_index, parity, 0, 0, 0, 0]))
+
+    def uart_write(self, data: bytes) -> None:
+        self.transfer(p.CMD_UART_WRITE, bytes(data))
 
     def close(self) -> None:
         self._t.close()

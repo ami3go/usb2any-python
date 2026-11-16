@@ -1,5 +1,5 @@
 import pytest
-from usb2any import USB2ANY, ProtocolError, build_report, crc8, parse_report
+from usb2any import USB2ANY, ProtocolError, build_report, crc8, parse_reply, parse_report
 
 # Captured from real hardware: loop-back cmd 0, seq 7, payload 11 22 33
 HW_REPLY = bytes.fromhex("3f0b5493030100070000112233") + bytes(51)
@@ -33,3 +33,28 @@ class Fake:
 def test_loopback_with_fake_transport():
     dev = USB2ANY(transport=Fake())
     assert dev.loopback(b"abc") == b"abc"
+
+
+# Replies captured from firmware 3.1.1.14 / 2.8.2.0 hardware
+def _rep(hexstr):
+    b = bytes.fromhex(hexstr)
+    return bytes([0x3F, len(b)]) + b + bytes(62 - len(b))
+
+
+def test_parse_reply_ok_and_error_status():
+    assert parse_reply(_rep("54a8030200150001000000"))[2:] == (0, b"\x00\x00\x00")
+    # I2C read with no slave: status byte 0xCF = -49 (I2C_WRITE_TIMEOUT)
+    cmd, seq, status, pl = parse_reply(_rep("546c00030016cf64"))
+    assert (cmd, status, pl) == (0x64, -49, b"")
+
+
+def test_error_status_raises():
+    from usb2any import USB2ANYError
+
+    class T:
+        def write(self, r): self.r = r
+        def read(self, t): return _rep("546c00030016cf64")
+        def close(self): pass
+    d = USB2ANY(transport=T()); d._seq = 0x15
+    with pytest.raises(USB2ANYError, match="I2C_WRITE_TIMEOUT"):
+        d.transfer(0x64, b"\x00\x50\x00\x01")
