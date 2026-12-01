@@ -31,16 +31,18 @@ enumerates with product string "USB2ANY/OneDemo device". Detect it with
 | 0x06 | GPIO write | 13 bytes (0 keep, 1 low, 2 high) | yes |
 | 0x07 | GPIO read | -> 13 state bytes | yes |
 | 0x0F | UART control | `[baud_idx, parity, bitdir, charlen, stop, 0]` | accepted |
-| 0x12 | UART write | data | accepted |
+| 0x12 | UART write | data (<= 54 bytes) | yes |
+| 0x14 | UART read | `[max]` -> reply `[count, data...]`, non-blocking | yes |
+| 0x58 | GPIO pulse | `[port, 0=low pulse/1=high, dur_hi, dur_lo]` (us) | yes (used as BQ79600 wake ping) |
 | 0x01/0x02/0x64 | I2C control/write/read | see device.py | payloads decoded, no slave seen |
 
 SPI pins (10-pin cable): SCLK = GPIO2, MOSI = GPIO4, MISO = GPIO5, CS = GPIO6.
 
-## UART baud limit
-Baud index 0-11 only (9600 ... 230400, 300 ... 4800), plus 99 = disable. Indices 12-255
-are rejected on both firmware 2.8.2.0 and 3.1.1.14. The BQ79xxx family needs 1 Mbaud, so
-TI's own tools may use a path not covered here; unknown.
+## UART baud
+Baud index 0-11 only, plus 99 = disable; 12-255 are rejected on both firmwares. On
+**firmware 3.1.1.14 (BQAutoEval) index 10 is 1 Mbaud** (verified: a BQ79600EVM + 2x
+BQ79616EVM chain answered a broadcast read at index 10 and at no other index). On
+firmware 2.8.2.0 the highest rate is 230400, which cannot talk to BQ79xxx parts.
 
 ## Open issues
-- UART receive (cmd 0x14) semantics are unclear; every read returned count 0.
-- No slave has answered over SPI/UART yet (BQ79600EVM / BQ79616EVM bring-up still pending).
+- SPI MISO data from a real slave has not been seen yet (UART path is the working one).

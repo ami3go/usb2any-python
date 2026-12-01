@@ -58,3 +58,26 @@ def test_error_status_raises():
     d = USB2ANY(transport=T()); d._seq = 0x15
     with pytest.raises(USB2ANYError, match="I2C_WRITE_TIMEOUT"):
         d.transfer(0x64, b"\x00\x50\x00\x01")
+
+
+def test_uart_read_and_gpio_pulse_payloads():
+    sent = []
+
+    class T:
+        def write(self, r): sent.append(r)
+        def read(self, t):
+            cmd, pl, seq = parse_report(sent[-1])[0], parse_report(sent[-1])[2], parse_report(sent[-1])[1]
+            body = bytes([0, 1, 0, seq, 0, cmd])
+            if cmd == 0x14:
+                body = bytes([4]) + body[1:] + bytes([3, 0xAA, 0xBB, 0xCC])
+            else:
+                body = bytes([len(pl)]) + body[1:] + pl
+            from usb2any.protocol import crc8
+            pkt = bytes([0x54, crc8(body)]) + body
+            return bytes([0x3F, len(pkt)]) + pkt + bytes(62 - len(pkt))
+        def close(self): pass
+    d = USB2ANY(transport=T())
+    assert d.uart_read(100) == b"\xaa\xbb\xcc"
+    assert parse_report(sent[-1])[2] == bytes([53])          # clamped to the 53-byte limit
+    d.gpio_pulse(4, 2750)
+    assert parse_report(sent[-1])[0] == 0x58 and parse_report(sent[-1])[2] == bytes([4, 0, 0x0A, 0xBE])
