@@ -78,6 +78,27 @@ The eventual public API should use explicit typed enums for timer mode, channel,
 
 A high-level frequency/duty convenience method should be added only after the precise timer-count equations and edge cases are validated for each timer mode. In particular, 0% and 100% duty must not be inferred from a generic compare value without measuring the selected output mode's behavior.
 
+## Transport-independent PWM planning (not device control)
+
+The Python package now provides typed PWM register configuration and an offline
+up-mode frequency planner in `usb2any.pwm`. This is intentionally **not** a
+working adapter interface: it does not add command 0x16 to the protocol module,
+does not send HID reports, and does not claim a waveform is generated.
+
+The planner follows the TI sample's documented integer convention:
+`CCR0 = int(24 MHz / (requested_frequency × clock_divider))`. It supports
+the documented base dividers /1, /2, /4 and /8 and rejects periods outside the
+16-bit register range. The reported nominal frequency is the inverse of that
+same convention. It is not a cycle-accurate promise; CCR0 versus CCR0+1 timing,
+output-mode behavior, and edge cases need validation against the SDK/firmware
+and a measured waveform.
+
+The typed `PWMConfig` validates channel, timer mode, divider, output-mode
+selector, and 16-bit compare-register values. It deliberately does not assign
+electrical meaning to output modes 0–7 or infer 0%/100% duty behavior.
+
+Example: `python examples/pwm_plan.py` performs offline calculation only.
+
 ## Verification policy
 
 At present:
