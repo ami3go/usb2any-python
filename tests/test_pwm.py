@@ -46,6 +46,11 @@ def test_frequency_plan_rejects_extreme_underflow_without_overflowing():
         plan_up_mode_frequency(5e-324)
 
 
+def test_frequency_plan_rejects_oversized_integer_cleanly():
+    with pytest.raises(ValueError, match="numeric range"):
+        plan_up_mode_frequency(10 ** 1000)
+
+
 def test_frequency_plan_rejects_bool_and_wrong_divider():
     with pytest.raises(TypeError):
         plan_up_mode_frequency(True)
