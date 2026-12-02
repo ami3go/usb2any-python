@@ -1,6 +1,6 @@
 # PWM protocol investigation
 
-Status: **native USB2ANY PWM capability is documented; Python HID command encoding is not yet proven. No PWM driver API is implemented by this document.**
+Status: **native USB2ANY PWM capability is documented; Python HID command encoding is not yet proven. No PWM device-control API is implemented by this document.**
 
 ## Evidence collected
 
@@ -60,7 +60,7 @@ The connector pin number for each signal must be checked against the exact cable
 
 ## Implementation gate
 
-Do not add `CMD_PWM_WRITE_CONTROL` to the Python protocol module or expose a public `pwm_control()` method until the byte-level request format is established.
+Do not add `CMD_PWM_WRITE_CONTROL` to the Python protocol module or expose a public device-control method such as `USB2ANY.pwm_control()` until the byte-level request format is established.
 
 Required next evidence:
 
@@ -106,7 +106,8 @@ At present:
 - SDK capability: **documented**.
 - Command identifier: **found in the SDK header, not yet validated from a raw USB trace**.
 - HID payload encoding: **unknown**.
-- Python implementation: **not implemented**.
+- Offline typed configuration and frequency planning: **implemented in this PR; hardware-independent only**.
+- PWM HID command encoder and adapter-control API: **not implemented**.
 - Physical PWM waveform: **not verified by this project**.
 
 Do not upgrade any of these statuses without adding the corresponding evidence.
