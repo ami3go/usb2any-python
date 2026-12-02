@@ -69,7 +69,7 @@ The table describes what this Python repository currently exposes. Verification 
 | SPI | `spi_control()`, `spi_transfer()` | Control and transfer commands accepted; **real-slave MISO data not yet verified** |
 | UART | `uart_control()`, `uart_write()`, `uart_read()`, `uart_set_mode()` | Control/write accepted; receive path not yet verified end-to-end |
 | GPIO | `gpio_control()`, `gpio_write()`, `gpio_read()`, `gpio_pulse()` | GPIO output high/low readback and timed pulse verified |
-| PWM | — | Not implemented in this Python driver |
+| PWM | `usb2any.pwm` configuration/planning only | TI-native PWM is documented; no HID command or device-control API until raw payload encoding is proven. See [PWM investigation](docs/pwm-investigation.md) |
 | ADC | — | Not implemented in this Python driver |
 | DAC | — | Not implemented in this Python driver |
 | OneWire | — | Not implemented in this Python driver |
