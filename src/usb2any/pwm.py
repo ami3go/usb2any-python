@@ -116,11 +116,17 @@ def plan_up_mode_frequency(
     if not math.isfinite(requested) or requested <= 0:
         raise ValueError("frequency_hz must be finite and greater than zero")
 
-    period = int(PWM_CLOCK_HZ / (requested * int(clock_divider)))
+    period_float = PWM_CLOCK_HZ / (requested * int(clock_divider))
+    if not math.isfinite(period_float) or not 1 <= period_float <= COMPARE_REGISTER_MAX + 1:
+        raise ValueError(
+            f"requested frequency cannot be represented: calculated CCR0 is outside "
+            f"the supported 1..{COMPARE_REGISTER_MAX} range"
+        )
+    period = int(period_float)
     if not 1 <= period <= COMPARE_REGISTER_MAX:
         raise ValueError(
-            f"requested frequency cannot be represented: CCR0 would be {period}; "
-            f"valid range is 1..{COMPARE_REGISTER_MAX}"
+            f"requested frequency cannot be represented: calculated CCR0 is outside "
+            f"the supported 1..{COMPARE_REGISTER_MAX} range"
         )
     nominal = PWM_CLOCK_HZ / (int(clock_divider) * period)
     return PWMFrequencyPlan(requested, clock_divider, period, nominal)
