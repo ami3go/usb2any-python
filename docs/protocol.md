@@ -54,4 +54,4 @@ TI SDK 2.8.2 documents `u2aPWM_Control` and four PWM channels. The SDK header in
 
 The hardware guide identifies these signal aliases: PWM0/GPIO7, PWM1/GPIO6 (shared with SPI chip-select), PWM2/GPIO3, and dedicated PWM3. Connector pin numbers must be verified against the correct cable drawing.
 
-See [PWM protocol investigation](pwm-investigation.md) for source references, known/unknown evidence, and the implementation gate. **Do not send command 0x16 or expose a PWM API until the raw packet encoding has been recovered and validated.**
+See [PWM protocol investigation](pwm-investigation.md) for source references, known/unknown evidence, and the implementation gate. The offline configuration/planning helpers do not communicate with the adapter. **Do not send command 0x16 or expose a PWM device-control API until the raw packet encoding has been recovered and validated.**
