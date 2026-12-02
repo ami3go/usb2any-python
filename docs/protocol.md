@@ -46,3 +46,12 @@ firmware 2.8.2.0 the highest rate is 230400, which cannot talk to BQ79xxx parts.
 
 ## Open issues
 - SPI MISO data from a real slave has not been seen yet (UART path is the working one).
+
+
+## PWM (SDK capability documented; HID encoding not yet decoded)
+
+TI SDK 2.8.2 documents `u2aPWM_Control` and four PWM channels. The SDK header in the TI sample package identifies `Cmd_PWM_Write_Control = 0x16`. The API describes timer modes, clock dividers, compare registers, and output modes, but the available documentation does not establish the raw HID payload field order, field widths, or endianness.
+
+The hardware guide identifies these signal aliases: PWM0/GPIO7, PWM1/GPIO6 (shared with SPI chip-select), PWM2/GPIO3, and dedicated PWM3. Connector pin numbers must be verified against the correct cable drawing.
+
+See [PWM protocol investigation](pwm-investigation.md) for source references, known/unknown evidence, and the implementation gate. **Do not send command 0x16 or expose a PWM API until the raw packet encoding has been recovered and validated.**
