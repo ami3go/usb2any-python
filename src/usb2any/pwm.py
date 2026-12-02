@@ -116,7 +116,10 @@ def plan_up_mode_frequency(
     if not math.isfinite(requested) or requested <= 0:
         raise ValueError("frequency_hz must be finite and greater than zero")
 
-    period_float = PWM_CLOCK_HZ / (requested * int(clock_divider))
+    try:
+        period_float = PWM_CLOCK_HZ / (requested * int(clock_divider))
+    except (OverflowError, ZeroDivisionError):
+        period_float = math.inf
     if not math.isfinite(period_float) or not 1 <= period_float <= COMPARE_REGISTER_MAX + 1:
         raise ValueError(
             f"requested frequency cannot be represented: calculated CCR0 is outside "
