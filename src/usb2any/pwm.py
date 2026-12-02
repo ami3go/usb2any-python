@@ -112,7 +112,10 @@ def plan_up_mode_frequency(
         raise TypeError("clock_divider must be a PWMClockDivider")
     if isinstance(frequency_hz, bool) or not isinstance(frequency_hz, (int, float)):
         raise TypeError("frequency_hz must be a real number")
-    requested = float(frequency_hz)
+    try:
+        requested = float(frequency_hz)
+    except OverflowError as exc:
+        raise ValueError("frequency_hz is outside the supported numeric range") from exc
     if not math.isfinite(requested) or requested <= 0:
         raise ValueError("frequency_hz must be finite and greater than zero")
 
